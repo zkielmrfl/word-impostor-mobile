@@ -1,47 +1,197 @@
-package com.example.word_impostor_mobile
+﻿package com.example.word_impostor_mobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.word_impostor_mobile.ui.theme.WordimpostormobileTheme
+import org.json.JSONArray
+
+private val ink = Color(0xFF253047)
+private val categories = listOf(
+    "Professions", "Animals", "Everyday Objects", "Foods & Drinks", "Famous Places",
+    "Famous Filipino Artists", "Brands", "Hobbies & Activities", "Movies", "Science & Technology",
+    "Famous Superheroes", "Famous Games", "Colors", "Filipino Food & Street Food",
+    "Transportation & Vehicles", "Mythical Creatures & Horrors", "School & Office Supplies"
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            WordimpostormobileTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+        setContent { WordimpostormobileTheme { WordImpostorApp() } }
+    }
+}
+
+private fun readList(value: String?, fallback: List<String>): List<String> = try {
+    if (value == null) fallback else JSONArray(value).let { array ->
+        List(array.length()) { array.getString(it) }
+    }
+} catch (_: Exception) { fallback }
+
+@Composable
+private fun WordImpostorApp() {
+    val prefs = LocalContext.current.getSharedPreferences("game_setup", 0)
+    var players by remember { mutableStateOf(readList(prefs.getString("players", null), listOf("", "", "")).ifEmpty { listOf("", "", "") }) }
+    var selected by remember { mutableStateOf(readList(prefs.getString("categories", null), emptyList()).toSet().intersect(categories.toSet())) }
+    var hint by remember { mutableStateOf(prefs.getBoolean("hint", false)) }
+    var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
+    var page by rememberSaveable { mutableStateOf("Home") }
+    var error by rememberSaveable { mutableStateOf("") }
+    var showNext by remember { mutableStateOf(false) }
+
+    LaunchedEffect(players, selected, hint, dark) {
+        prefs.edit().putString("players", JSONArray(players).toString())
+            .putString("categories", JSONArray(selected.toList()).toString())
+            .putBoolean("hint", hint).putBoolean("dark", dark).apply()
+    }
+    BackHandler(enabled = page != "Home") { page = "Home" }
+
+    Box(Modifier.fillMaxSize()) {
+        Image(painterResource(if (dark) R.drawable.game_background_dark else R.drawable.game_background), null,
+            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp).widthIn(max = 720.dp).align(Alignment.TopCenter),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(12.dp))
+            Image(painterResource(R.drawable.title_logo), "Word Impostor", Modifier.fillMaxWidth().height(64.dp), contentScale = ContentScale.Fit)
+            Spacer(Modifier.height(12.dp))
+            Surface(color = Color.White.copy(alpha = .62f), shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("Home", "How", "About").forEach { item ->
+                        TextButton(onClick = { page = item }, modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColors(contentColor = ink, containerColor = if (page == item) Color.White.copy(alpha = .75f) else Color.Transparent)) {
+                            Text(item, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                    Switch(checked = dark, onCheckedChange = { dark = it }, modifier = Modifier.semantics { contentDescription = "Dark mode" })
                 }
             }
+            Spacer(Modifier.height(22.dp))
+            if (page == "Home") {
+                Text("Game Setup", color = Color.White, fontSize = 44.sp, lineHeight = 48.sp,
+                    fontFamily = FontFamily(Font(R.font.game_title)), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(18.dp))
+                if (error.isNotEmpty()) {
+                    Surface(color = Color(0xFFFFEDF0), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(error, color = Color(0xFF9B2034), fontWeight = FontWeight.Bold, modifier = Modifier.padding(14.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                SetupCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        SectionTitle("MINIMUM 3", "Players")
+                        Text("${players.size}", color = ink, fontWeight = FontWeight.Black, modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .55f)).padding(horizontal = 15.dp, vertical = 10.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    players.forEachIndexed { index, name ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${index + 1}", color = ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(32.dp))
+                            OutlinedTextField(value = name, onValueChange = { value -> players = players.toMutableList().also { it[index] = value }; error = "" },
+                                placeholder = { Text("Player ${index + 1} Name") }, singleLine = true, modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp), colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.White.copy(alpha = .5f), focusedContainerColor = Color.White.copy(alpha = .7f)))
+                            TextButton(onClick = {
+                                if (players.size <= 3) error = "You need at least 3 players to play."
+                                else players = players.toMutableList().also { it.removeAt(index) }
+                            }, modifier = Modifier.size(48.dp), contentPadding = PaddingValues(0.dp)) {
+                                Text("×", fontSize = 24.sp, color = ink, modifier = Modifier.semantics { contentDescription = "Remove player ${index + 1}" })
+                            }
+                        }
+                    }
+                    TextButton(onClick = { players = players + "" }) { Text("+ Add Player", color = ink, fontWeight = FontWeight.Bold) }
+                }
+                Spacer(Modifier.height(14.dp))
+                SetupCard {
+                    SectionTitle("CHOOSE WORD POOLS", "Word Categories")
+                    TextButton(onClick = { selected = if (selected.size == categories.size) emptySet() else categories.toSet() }) {
+                        Text(if (selected.size == categories.size) "Deselect All" else "Select All", color = ink, fontWeight = FontWeight.Bold)
+                    }
+                    categories.forEach { category ->
+                        val checked = category in selected
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(15.dp))
+                            .background(if (checked) Color(0xFF9FE5BC).copy(alpha = .85f) else Color.White.copy(alpha = .35f))
+                            .clickable { selected = if (checked) selected - category else selected + category; error = "" }
+                            .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Text(category, color = ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 8.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                SetupCard {
+                    SectionTitle("OPTIONAL CLUE", "Hint")
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = hint, onCheckedChange = { hint = it })
+                        Text("Give the Impostor a category hint", color = ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = {
+                    error = when {
+                        players.any { it.isBlank() } -> "Please fill in all player names."
+                        selected.isEmpty() -> "Please select at least one category."
+                        else -> ""
+                    }
+                    if (error.isEmpty()) showNext = true
+                }, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .85f), contentColor = ink)) {
+                    Text("Start Game", fontSize = 18.sp, fontWeight = FontWeight.Black)
+                }
+            } else {
+                SetupCard {
+                    SectionTitle(if (page == "How") "GUIDE" else "ABOUT", if (page == "How") "How To Play" else "Word Impostor")
+                    Spacer(Modifier.height(14.dp))
+                    Text(if (page == "How") "Set your players, choose word categories, reveal roles privately, then discuss and vote.\n\n• Civilians try to identify the Impostor.\n\n• The Impostor tries to blend in without knowing the secret word.\n\n• The game ends when the Impostor is caught or survives to the final players." else "A quick party game about bluffing, deduction, and carefully chosen clues.", color = ink, lineHeight = 24.sp)
+                }
+            }
+            Spacer(Modifier.height(32.dp))
         }
     }
+    if (showNext) AlertDialog(onDismissRequest = { showNext = false }, title = { Text("Game setup ready") },
+        text = { Text("The role reveal screen will be added in the next step.") },
+        confirmButton = { TextButton(onClick = { showNext = false }) { Text("OK") } })
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    WordimpostormobileTheme {
-        Greeting("Android")
+private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(26.dp), color = Color(0xFFDCEFFA).copy(alpha = .83f),
+        modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape(26.dp))) {
+        Column(Modifier.padding(18.dp), content = content)
     }
 }
+
+@Composable
+private fun SectionTitle(eyebrow: String, title: String) {
+    Column {
+        Text(eyebrow, fontSize = 11.sp, letterSpacing = 1.sp, color = ink.copy(alpha = .7f), fontWeight = FontWeight.ExtraBold)
+        Text(title, fontSize = 23.sp, color = ink, fontWeight = FontWeight.Black)
+    }
+}
+
