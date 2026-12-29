@@ -38,7 +38,7 @@ import org.json.JSONArray
 private val ink = Color(0xFF253047)
 private val categories = listOf(
     "Professions", "Animals", "Everyday Objects", "Foods & Drinks", "Famous Places",
-    "Famous Filipino Artists", "Brands", "Hobbies & Activities", "Movies", "Science & Technology",
+    "Famous Filipino Artist", "Brands", "Hobbies & Activities", "Movies", "Science & Technology",
     "Famous Superheroes", "Famous Games", "Colors", "Filipino Food & Street Food",
     "Transportation & Vehicles", "Mythical Creatures & Horrors", "School & Office Supplies"
 )
