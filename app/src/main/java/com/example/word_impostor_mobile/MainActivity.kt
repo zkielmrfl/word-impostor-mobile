@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -182,11 +183,12 @@ private fun WordImpostorApp() {
         if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
             GlassPanel(shape = RoundedCornerShape(50),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).widthIn(max = 380.dp).fillMaxWidth(),
-                opacity = .62f) {
+                opacity = if (dark) .88f else .78f,
+                tint = if (dark) Color(0xFF704328) else Color(0xFFFFA33D)) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("Home", "How").forEach { item ->
                         TextButton(onClick = { page = item }, modifier = Modifier.weight(1f).semantics { this.selected = page == item },
-                            colors = ButtonDefaults.textButtonColors(contentColor = ink, containerColor = if (page == item) Color.White.copy(alpha = .75f) else Color.Transparent)) {
+                            colors = ButtonDefaults.textButtonColors(contentColor = if (dark && page != item) Color.White else ink, containerColor = if (page == item) Color.White.copy(alpha = .75f) else Color.Transparent)) {
                             Icon(painterResource(if (item == "Home") R.drawable.ic_home else R.drawable.ic_help),
                                 contentDescription = if (item == "Home") "Home" else "How to play", modifier = Modifier.size(24.dp))
                         }
@@ -222,13 +224,14 @@ private fun GlassPanel(
     modifier: Modifier = Modifier,
     shape: RoundedCornerShape = RoundedCornerShape(26.dp),
     opacity: Float = .78f,
+    tint: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier.clip(shape)
         .background(Brush.linearGradient(listOf(
-            Color.White.copy(alpha = opacity),
-            Color(0xFFD7EDFF).copy(alpha = opacity * .85f),
-            Color.White.copy(alpha = opacity * .72f)
+            (tint?.let { lerp(it, Color.White, .32f) } ?: Color.White).copy(alpha = opacity),
+            (tint ?: Color(0xFFD7EDFF)).copy(alpha = opacity * .85f),
+            (tint?.let { lerp(it, Color.White, .12f) } ?: Color.White).copy(alpha = opacity * .72f)
         )))
         .border(1.dp, Brush.verticalGradient(listOf(
             Color.White.copy(alpha = .95f), Color.White.copy(alpha = .38f), Color.White.copy(alpha = .65f)
