@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +69,9 @@ private fun WordImpostorApp() {
     var page by rememberSaveable { mutableStateOf("Home") }
     var error by rememberSaveable { mutableStateOf("") }
     var showNext by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(page) { scrollState.scrollTo(0) }
 
     LaunchedEffect(players, selected, hint, dark) {
         prefs.edit().putString("players", JSONArray(players).toString())
@@ -78,7 +83,7 @@ private fun WordImpostorApp() {
     Box(Modifier.fillMaxSize()) {
         Image(painterResource(if (dark) R.drawable.game_background_dark else R.drawable.game_background), null,
             Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(scrollState)
             .padding(horizontal = 16.dp).widthIn(max = 720.dp).align(Alignment.TopCenter),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(12.dp))
@@ -87,7 +92,7 @@ private fun WordImpostorApp() {
             Surface(color = Color.White.copy(alpha = .62f), shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("Home", "How", "About").forEach { item ->
-                        TextButton(onClick = { page = item }, modifier = Modifier.weight(1f),
+                        TextButton(onClick = { page = item }, modifier = Modifier.weight(1f).semantics { this.selected = page == item },
                             colors = ButtonDefaults.textButtonColors(contentColor = ink, containerColor = if (page == item) Color.White.copy(alpha = .75f) else Color.Transparent)) {
                             Text(item, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
@@ -165,11 +170,7 @@ private fun WordImpostorApp() {
                     Text("Start Game", fontSize = 18.sp, fontWeight = FontWeight.Black)
                 }
             } else {
-                SetupCard {
-                    SectionTitle(if (page == "How") "GUIDE" else "ABOUT", if (page == "How") "How To Play" else "Word Impostor")
-                    Spacer(Modifier.height(14.dp))
-                    Text(if (page == "How") "Set your players, choose word categories, reveal roles privately, then discuss and vote.\n\n• Civilians try to identify the Impostor.\n\n• The Impostor tries to blend in without knowing the secret word.\n\n• The game ends when the Impostor is caught or survives to the final players." else "A quick party game about bluffing, deduction, and carefully chosen clues.", color = ink, lineHeight = 24.sp)
-                }
+                if (page == "How") HowToPlayPage() else AboutPage()
             }
             Spacer(Modifier.height(32.dp))
         }
@@ -193,5 +194,56 @@ private fun SectionTitle(eyebrow: String, title: String) {
         Text(eyebrow, fontSize = 11.sp, letterSpacing = 1.sp, color = ink.copy(alpha = .7f), fontWeight = FontWeight.ExtraBold)
         Text(title, fontSize = 23.sp, color = ink, fontWeight = FontWeight.Black)
     }
+}
+
+@Composable
+private fun InformationPage(eyebrow: String, title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFFDCEFFA).copy(alpha = .90f),
+        modifier = Modifier.fillMaxWidth()
+            .border(1.dp, Color.White.copy(alpha = .6f), RoundedCornerShape(28.dp))
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 26.dp)) {
+            Text(eyebrow, color = ink.copy(alpha = .7f), fontSize = 12.sp,
+                letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(8.dp))
+            Text(title, color = ink, fontSize = 34.sp, lineHeight = 39.sp,
+                fontWeight = FontWeight.Black, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(18.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun HowToPlayPage() {
+    InformationPage("GUIDE", "How To Play") {
+        InformationText("Set your players, choose word categories, reveal roles privately, then discuss and vote.")
+        Spacer(Modifier.height(20.dp))
+        listOf(
+            "Civilians try to identify the Impostor.",
+            "The Impostor tries to blend in without knowing the secret word.",
+            "The game ends when the Impostor is caught or survives to the final players."
+        ).forEach { rule ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.Top) {
+                Text("•", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 12.dp))
+                InformationText(rule)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutPage() {
+    InformationPage("ABOUT", "Word Impostor") {
+        InformationText("A quick party game about bluffing, deduction, and carefully chosen clues.")
+    }
+}
+
+@Composable
+private fun InformationText(text: String) {
+    Text(text, color = ink, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium)
 }
 
