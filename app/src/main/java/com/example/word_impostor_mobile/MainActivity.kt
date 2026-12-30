@@ -183,8 +183,8 @@ private fun WordImpostorApp() {
         if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
             GlassPanel(shape = RoundedCornerShape(50),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).widthIn(max = 380.dp).fillMaxWidth(),
-                opacity = if (dark) .88f else .78f,
-                tint = if (dark) Color(0xFF704328) else Color(0xFFFFA33D)) {
+                opacity = .96f,
+                tint = if (dark) Color(0xFF704328) else Color(0xFFFF9225)) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("Home", "How").forEach { item ->
                         TextButton(onClick = { page = item }, modifier = Modifier.weight(1f).semantics { this.selected = page == item },
@@ -229,9 +229,9 @@ private fun GlassPanel(
 ) {
     Box(modifier = modifier.clip(shape)
         .background(Brush.linearGradient(listOf(
-            (tint?.let { lerp(it, Color.White, .32f) } ?: Color.White).copy(alpha = opacity),
-            (tint ?: Color(0xFFD7EDFF)).copy(alpha = opacity * .85f),
-            (tint?.let { lerp(it, Color.White, .12f) } ?: Color.White).copy(alpha = opacity * .72f)
+            (tint?.let { lerp(it, Color.White, .18f) } ?: Color.White).copy(alpha = opacity),
+            (tint ?: Color(0xFFD7EDFF)).copy(alpha = opacity * if (tint != null) .96f else .85f),
+            (tint?.let { lerp(it, Color.White, .08f) } ?: Color.White).copy(alpha = opacity * if (tint != null) .90f else .72f)
         )))
         .border(1.dp, Brush.verticalGradient(listOf(
             Color.White.copy(alpha = .95f), Color.White.copy(alpha = .38f), Color.White.copy(alpha = .65f)
