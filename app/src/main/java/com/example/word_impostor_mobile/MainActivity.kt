@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,7 +67,8 @@ private fun readList(value: String?, fallback: List<String>): List<String> = try
 
 @Composable
 private fun WordImpostorApp() {
-    val prefs = LocalContext.current.getSharedPreferences("game_setup", 0)
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("game_setup", 0)
     var players by remember { mutableStateOf(readList(prefs.getString("players", null), listOf("", "", "")).ifEmpty { listOf("", "", "") }) }
     var selected by remember { mutableStateOf(readList(prefs.getString("categories", null), emptyList()).toSet().intersect(categories.toSet())) }
     var hint by remember { mutableStateOf(prefs.getBoolean("hint", false)) }
@@ -74,6 +77,12 @@ private fun WordImpostorApp() {
     var error by rememberSaveable { mutableStateOf("") }
     var showNext by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+
+    SideEffect {
+        (context as? ComponentActivity)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
+        }
+    }
 
     LaunchedEffect(page) {
         if (page != "Home" && page != "How") page = "Home"
@@ -171,8 +180,9 @@ private fun WordImpostorApp() {
             Spacer(Modifier.height(110.dp))
         }
         if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-            Surface(color = Color.White.copy(alpha = .62f), shape = RoundedCornerShape(50),
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).widthIn(max = 420.dp).fillMaxWidth()) {
+            GlassPanel(shape = RoundedCornerShape(50),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).widthIn(max = 380.dp).fillMaxWidth(),
+                opacity = .62f) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("Home", "How").forEach { item ->
                         TextButton(onClick = { page = item }, modifier = Modifier.weight(1f).semantics { this.selected = page == item },
@@ -208,9 +218,31 @@ private fun ThemeSwitch(dark: Boolean, onCheckedChange: (Boolean) -> Unit) {
 }
 
 @Composable
+private fun GlassPanel(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(26.dp),
+    opacity: Float = .78f,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier = modifier.clip(shape)
+        .background(Brush.linearGradient(listOf(
+            Color.White.copy(alpha = opacity),
+            Color(0xFFD7EDFF).copy(alpha = opacity * .85f),
+            Color.White.copy(alpha = opacity * .72f)
+        )))
+        .border(1.dp, Brush.verticalGradient(listOf(
+            Color.White.copy(alpha = .95f), Color.White.copy(alpha = .38f), Color.White.copy(alpha = .65f)
+        )), shape)) {
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+            Color.White.copy(alpha = .28f), Color.Transparent, Color(0xFF97CBED).copy(alpha = .08f)
+        ))))
+        content()
+    }
+}
+
+@Composable
 private fun SetupCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(26.dp), color = Color(0xFFDCEFFA).copy(alpha = .83f),
-        modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = .55f), RoundedCornerShape(26.dp))) {
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), content = content)
     }
 }
@@ -225,11 +257,10 @@ private fun SectionTitle(eyebrow: String, title: String) {
 
 @Composable
 private fun InformationPage(eyebrow: String, title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
+    GlassPanel(
         shape = RoundedCornerShape(28.dp),
-        color = Color(0xFFDCEFFA).copy(alpha = .90f),
+        opacity = .86f,
         modifier = Modifier.fillMaxWidth()
-            .border(1.dp, Color.White.copy(alpha = .6f), RoundedCornerShape(28.dp))
     ) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 26.dp)) {
             Text(eyebrow, color = ink.copy(alpha = .7f), fontSize = 12.sp,
