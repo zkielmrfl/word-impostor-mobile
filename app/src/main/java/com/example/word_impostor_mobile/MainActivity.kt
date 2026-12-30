@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -178,7 +181,7 @@ private fun WordImpostorApp() {
                                 contentDescription = if (item == "Home") "Home" else "How to play", modifier = Modifier.size(24.dp))
                         }
                     }
-                    Switch(checked = dark, onCheckedChange = { dark = it }, modifier = Modifier.semantics { contentDescription = "Dark mode" })
+                    ThemeSwitch(dark = dark, onCheckedChange = { dark = it })
                 }
             }
         }
@@ -186,6 +189,22 @@ private fun WordImpostorApp() {
     if (showNext) AlertDialog(onDismissRequest = { showNext = false }, title = { Text("Game setup ready") },
         text = { Text("The role reveal screen will be added in the next step.") },
         confirmButton = { TextButton(onClick = { showNext = false }) { Text("OK") } })
+}
+
+@Composable
+private fun ThemeSwitch(dark: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val thumbOffset by animateDpAsState(if (dark) 22.dp else 0.dp, label = "theme thumb")
+    Box(Modifier.size(width = 68.dp, height = 48.dp)
+        .toggleable(value = dark, role = Role.Switch, onValueChange = onCheckedChange)
+        .semantics { contentDescription = "Dark mode" }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 52.dp, height = 30.dp).clip(CircleShape)
+            .background(if (dark) Color(0xC75600CF) else Color(0xC7FFEA00))) {
+            Box(Modifier.padding(4.dp).offset(x = thumbOffset).size(22.dp).clip(CircleShape)
+                .background(if (dark) Color(0xFF272727) else Color(0xFFFFFAF8)), contentAlignment = Alignment.Center) {
+                Text(if (dark) "🌙" else "☀️", fontSize = 13.sp, lineHeight = 15.sp)
+            }
+        }
+    }
 }
 
 @Composable
