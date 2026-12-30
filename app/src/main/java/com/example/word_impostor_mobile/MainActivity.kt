@@ -72,7 +72,10 @@ private fun WordImpostorApp() {
     var showNext by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
-    LaunchedEffect(page) { scrollState.scrollTo(0) }
+    LaunchedEffect(page) {
+        if (page != "Home" && page != "How") page = "Home"
+        scrollState.scrollTo(0)
+    }
 
     LaunchedEffect(players, selected, hint, dark) {
         prefs.edit().putString("players", JSONArray(players).toString())
@@ -160,7 +163,7 @@ private fun WordImpostorApp() {
                     Text("Start Game", fontSize = 18.sp, fontWeight = FontWeight.Black)
                 }
             } else {
-                if (page == "How") HowToPlayPage() else AboutPage()
+                HowToPlayPage()
             }
             Spacer(Modifier.height(110.dp))
         }
@@ -168,10 +171,11 @@ private fun WordImpostorApp() {
             Surface(color = Color.White.copy(alpha = .62f), shape = RoundedCornerShape(50),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp).widthIn(max = 420.dp).fillMaxWidth()) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("Home", "How", "About").forEach { item ->
+                    listOf("Home", "How").forEach { item ->
                         TextButton(onClick = { page = item }, modifier = Modifier.weight(1f).semantics { this.selected = page == item },
                             colors = ButtonDefaults.textButtonColors(contentColor = ink, containerColor = if (page == item) Color.White.copy(alpha = .75f) else Color.Transparent)) {
-                            Text(item, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Icon(painterResource(if (item == "Home") R.drawable.ic_home else R.drawable.ic_help),
+                                contentDescription = if (item == "Home") "Home" else "How to play", modifier = Modifier.size(24.dp))
                         }
                     }
                     Switch(checked = dark, onCheckedChange = { dark = it }, modifier = Modifier.semantics { contentDescription = "Dark mode" })
@@ -236,13 +240,6 @@ private fun HowToPlayPage() {
                 InformationText(rule)
             }
         }
-    }
-}
-
-@Composable
-private fun AboutPage() {
-    InformationPage("ABOUT", "Word Impostor") {
-        InformationText("A quick party game about bluffing, deduction, and carefully chosen clues.")
     }
 }
 
