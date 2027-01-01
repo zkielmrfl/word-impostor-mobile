@@ -539,15 +539,17 @@ private fun ResultScreen(game: GameSession, result: RoundResult, onNext: () -> U
             Text("The group voted to eliminate $eliminatedName.", color = ink, lineHeight = 23.sp,
                 textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(18.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = .55f))
-                .padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(status.uppercase(), color = ink.copy(alpha = .7f), fontSize = 12.sp,
-                    letterSpacing = 1.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.height(8.dp))
-                Text(title, color = ink, fontSize = 26.sp, lineHeight = 30.sp,
-                    fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(12.dp))
-                Text(detail, color = ink, lineHeight = 23.sp, textAlign = TextAlign.Center)
+            GlassPanel(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), opacity = .8f,
+                tint = if (result.outcome == RoundOutcome.CIVILIANS_WIN) Color(0xFF86DFA8) else Color(0xFFF69C9F)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(status.uppercase(), color = ink.copy(alpha = .7f), fontSize = 12.sp,
+                        letterSpacing = 1.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(title, color = ink, fontSize = 26.sp, lineHeight = 30.sp,
+                        fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(12.dp))
+                    Text(detail, color = ink, lineHeight = 23.sp, textAlign = TextAlign.Center)
+                }
             }
             if (gameOver) {
                 Spacer(Modifier.height(18.dp))
