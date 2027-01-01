@@ -467,7 +467,7 @@ private fun VotingScreen(
     onConfirm: () -> Unit,
     onNewGame: () -> Unit
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp), opacity = .86f) {
+    GlassPanel(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp), opacity = .74f) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("PHASE 2", color = ink.copy(alpha = .7f), fontSize = 12.sp,
                 letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold)
