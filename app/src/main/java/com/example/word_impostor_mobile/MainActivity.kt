@@ -165,8 +165,19 @@ private fun WordImpostorApp() {
                             gameData = ""; phase = "reveal"; eliminatedData = ""; voteIndex = -1
                             lastEliminated = -1; starterIndex = -1; revealIndex = 0
                         })
-                    "result" -> InformationPage("ROUND RESULT", "Vote recorded") {
-                        InformationText("The result screen will be added next.")
+                    "result" -> {
+                        val previousAlive = game.playerNames.indices.filter { it !in eliminated || it == lastEliminated }
+                        val result = resolveVote(game, previousAlive, lastEliminated)
+                        ResultScreen(game, result, onNext = {
+                            if (result.outcome == RoundOutcome.CONTINUE) {
+                                starterIndex = result.remainingPlayers.random()
+                                voteIndex = -1
+                                phase = "voting"
+                            } else {
+                                gameData = ""; phase = "reveal"; eliminatedData = ""; voteIndex = -1
+                                lastEliminated = -1; starterIndex = -1; revealIndex = 0
+                            }
+                        })
                     }
                     else -> RevealScreen(game = game, index = revealIndex, viewing = viewing,
                         onView = { viewing = true }, onPass = {
@@ -492,6 +503,62 @@ private fun VotingScreen(
             Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB53A4A), contentColor = Color.White)) {
                 Text("New Game", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultScreen(game: GameSession, result: RoundResult, onNext: () -> Unit) {
+    val gameOver = result.outcome != RoundOutcome.CONTINUE
+    val eliminatedName = game.playerNames[result.eliminatedIndex]
+    val status = when (result.outcome) {
+        RoundOutcome.CIVILIANS_WIN -> "Civilians win"
+        RoundOutcome.IMPOSTOR_WINS -> "Impostor wins"
+        RoundOutcome.CONTINUE -> "Wrong choice"
+    }
+    val title = when (result.outcome) {
+        RoundOutcome.CIVILIANS_WIN -> "Caught the Impostor"
+        RoundOutcome.IMPOSTOR_WINS -> "The Impostor Escapes"
+        RoundOutcome.CONTINUE -> "The Game Continues"
+    }
+    val detail = when (result.outcome) {
+        RoundOutcome.CIVILIANS_WIN -> "Great job. You caught $eliminatedName, the Impostor."
+        RoundOutcome.IMPOSTOR_WINS -> "You voted out an innocent civilian. With only ${result.remainingPlayers.size} players left, the real Impostor was ${game.playerNames[game.impostorIndex]}."
+        RoundOutcome.CONTINUE -> "$eliminatedName was an innocent civilian. The Impostor is still out there."
+    }
+    GlassPanel(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp), opacity = .86f) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (gameOver) "FINAL RESULT" else "ROUND RESULT", color = ink.copy(alpha = .7f),
+                fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(6.dp))
+            Text(if (gameOver) "Game Over" else "Round Over", color = ink, fontSize = 34.sp,
+                lineHeight = 39.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(20.dp))
+            Text("The group voted to eliminate $eliminatedName.", color = ink, lineHeight = 23.sp,
+                textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = .55f))
+                .padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(status.uppercase(), color = ink.copy(alpha = .7f), fontSize = 12.sp,
+                    letterSpacing = 1.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(8.dp))
+                Text(title, color = ink, fontSize = 26.sp, lineHeight = 30.sp,
+                    fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                Text(detail, color = ink, lineHeight = 23.sp, textAlign = TextAlign.Center)
+            }
+            if (gameOver) {
+                Spacer(Modifier.height(18.dp))
+                Text("The secret word was", color = ink, fontWeight = FontWeight.Medium)
+                Text(game.secretWord, color = ink, fontSize = 21.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Color.White)) {
+                Text(if (gameOver) "Play Again" else "Start Next Round of Voting", fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center)
             }
         }
     }
