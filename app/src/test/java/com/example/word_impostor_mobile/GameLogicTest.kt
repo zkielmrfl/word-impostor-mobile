@@ -28,4 +28,14 @@ class GameLogicTest {
             initializeGame(listOf("A", "", "C"), setOf("Foods"), categories, false)
         }
     }
+
+    @Test fun `voting matches the original win and continuation rules`() {
+        val game = GameSession(listOf("A", "B", "C", "D"), "Cat", "Meow", 1, false)
+        assertEquals(RoundOutcome.CIVILIANS_WIN, resolveVote(game, listOf(0, 1, 2, 3), 1).outcome)
+        val first = resolveVote(game, listOf(0, 1, 2, 3), 0)
+        assertEquals(RoundOutcome.CONTINUE, first.outcome)
+        assertEquals(listOf(1, 2, 3), first.remainingPlayers)
+        assertEquals(RoundOutcome.IMPOSTOR_WINS, resolveVote(game, first.remainingPlayers, 2).outcome)
+        assertThrows(IllegalArgumentException::class.java) { resolveVote(game, first.remainingPlayers, 0) }
+    }
 }
