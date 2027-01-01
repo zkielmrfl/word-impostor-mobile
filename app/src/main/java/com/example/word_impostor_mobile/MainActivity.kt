@@ -98,7 +98,12 @@ private fun WordImpostorApp() {
     val game = remember(gameData) { decodeGame(gameData) }
     var revealIndex by rememberSaveable { mutableIntStateOf(0) }
     var viewing by remember { mutableStateOf(false) }
-    var showVotingPending by remember { mutableStateOf(false) }
+    var phase by rememberSaveable { mutableStateOf("reveal") }
+    var eliminatedData by rememberSaveable { mutableStateOf("") }
+    val eliminated = remember(eliminatedData) { eliminatedData.split(',').mapNotNull { it.toIntOrNull() }.toSet() }
+    var starterIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var voteIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var lastEliminated by rememberSaveable { mutableIntStateOf(-1) }
     val scrollState = rememberScrollState()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -122,7 +127,7 @@ private fun WordImpostorApp() {
         }
     }
 
-    LaunchedEffect(page, game != null, revealIndex) {
+    LaunchedEffect(page, game != null, revealIndex, phase) {
         if (page != "Home" && page != "How") page = "Home"
         viewing = false
         scrollState.scrollTo(0)
@@ -146,12 +151,34 @@ private fun WordImpostorApp() {
             Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(22.dp))
             if (page == "Home" && game != null) {
-                RevealScreen(game = game, index = revealIndex, viewing = viewing,
-                    onView = { viewing = true }, onPass = {
-                        viewing = false
-                        if (revealIndex < game.playerNames.lastIndex) revealIndex++
-                        else showVotingPending = true
-                    })
+                val alive = game.playerNames.indices.filter { it !in eliminated }
+                when (phase) {
+                    "voting" -> VotingScreen(game, alive, starterIndex, voteIndex,
+                        onSelect = { voteIndex = it }, onConfirm = {
+                            if (voteIndex in alive) {
+                                val result = resolveVote(game, alive, voteIndex)
+                                lastEliminated = result.eliminatedIndex
+                                eliminatedData = (eliminated + result.eliminatedIndex).sorted().joinToString(",")
+                                phase = "result"
+                            }
+                        }, onNewGame = {
+                            gameData = ""; phase = "reveal"; eliminatedData = ""; voteIndex = -1
+                            lastEliminated = -1; starterIndex = -1; revealIndex = 0
+                        })
+                    "result" -> InformationPage("ROUND RESULT", "Vote recorded") {
+                        InformationText("The result screen will be added next.")
+                    }
+                    else -> RevealScreen(game = game, index = revealIndex, viewing = viewing,
+                        onView = { viewing = true }, onPass = {
+                            viewing = false
+                            if (revealIndex < game.playerNames.lastIndex) revealIndex++
+                            else {
+                                starterIndex = alive.random()
+                                voteIndex = -1
+                                phase = "voting"
+                            }
+                        })
+                }
             } else if (page == "Home") {
                 Text("Game Setup", color = Color.White, fontSize = 44.sp, lineHeight = 48.sp,
                     fontFamily = FontFamily(Font(R.font.game_title)), textAlign = TextAlign.Center)
@@ -231,7 +258,10 @@ private fun WordImpostorApp() {
                     }
                     if (error.isEmpty()) {
                         val result = runCatching { initializeGame(players, selected, loadWordCategories(context), hint) }
-                        result.onSuccess { gameData = encodeGame(it); revealIndex = 0; viewing = false }
+                        result.onSuccess {
+                            gameData = encodeGame(it); revealIndex = 0; viewing = false; phase = "reveal"
+                            eliminatedData = ""; voteIndex = -1; lastEliminated = -1; starterIndex = -1
+                        }
                             .onFailure { error = "Could not start the game. Please try again." }
                     }
                 }, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .85f), contentColor = ink)) {
@@ -260,9 +290,6 @@ private fun WordImpostorApp() {
             }
         }
     }
-    if (showVotingPending) AlertDialog(onDismissRequest = { showVotingPending = false }, title = { Text("Role reveal complete") },
-        text = { Text("The voting screen will be added in the next step.") },
-        confirmButton = { TextButton(onClick = { showVotingPending = false }) { Text("OK") } })
 }
 
 @Composable
@@ -414,6 +441,57 @@ private fun RevealScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Color.White)) {
                 Text(if (index < game.playerNames.lastIndex) "Pass to Next Player" else "Finish & Start Voting",
                     fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VotingScreen(
+    game: GameSession,
+    alive: List<Int>,
+    starterIndex: Int,
+    voteIndex: Int,
+    onSelect: (Int) -> Unit,
+    onConfirm: () -> Unit,
+    onNewGame: () -> Unit
+) {
+    GlassPanel(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp), opacity = .86f) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("PHASE 2", color = ink.copy(alpha = .7f), fontSize = 12.sp,
+                letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Voting Time", color = ink, fontSize = 34.sp, lineHeight = 39.sp,
+                fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = .55f))
+                .padding(horizontal = 22.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Starts discussion", color = ink.copy(alpha = .75f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(game.playerNames.getOrElse(starterIndex) { "" }, color = ink, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("Goal: Vote out the player that is acting suspicious.", color = ink,
+                lineHeight = 23.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(18.dp))
+            alive.forEach { playerIndex ->
+                val chosen = voteIndex == playerIndex
+                Button(onClick = { onSelect(playerIndex) }, modifier = Modifier.fillMaxWidth()
+                    .heightIn(min = 54.dp).semantics { selected = chosen },
+                    colors = ButtonDefaults.buttonColors(containerColor = if (chosen) Color(0xFFC92A3D) else Color.White.copy(alpha = .6f),
+                        contentColor = if (chosen) Color.White else ink)) {
+                    Text(game.playerNames[playerIndex], fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onConfirm, enabled = voteIndex in alive, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18834D), contentColor = Color.White)) {
+                Text(if (voteIndex in alive) "Confirm Elimination" else "Select a player to vote", fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB53A4A), contentColor = Color.White)) {
+                Text("New Game", fontWeight = FontWeight.Bold)
             }
         }
     }
