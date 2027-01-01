@@ -182,7 +182,12 @@ private fun WordImpostorApp() {
                             }
                         }
                     }
-                    TextButton(onClick = { players = players + "" }) { Text("+ Add Player", color = ink, fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.height(12.dp))
+                    GlassPanel(shape = RoundedCornerShape(50), opacity = .78f, tint = Color(0xFF63D492),
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { players = players + "" }) {
+                        Text("+ Add Player", color = ink, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 SetupCard {
