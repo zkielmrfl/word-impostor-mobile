@@ -20,6 +20,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.word_impostor_mobile.ui.theme.WordimpostormobileTheme
 import org.json.JSONArray
+import org.json.JSONObject
+import kotlinx.coroutines.delay
 
 private val ink = Color(0xFF253047)
 private val categories = listOf(
@@ -66,6 +71,19 @@ private fun readList(value: String?, fallback: List<String>): List<String> = try
     }
 } catch (_: Exception) { fallback }
 
+private fun encodeGame(game: GameSession): String = JSONObject()
+    .put("players", JSONArray(game.playerNames)).put("word", game.secretWord)
+    .put("hint", game.wordHint).put("impostor", game.impostorIndex)
+    .put("hintsEnabled", game.hintsEnabled).toString()
+
+private fun decodeGame(value: String): GameSession? = try {
+    if (value.isEmpty()) null else JSONObject(value).let { json ->
+        val names = json.getJSONArray("players")
+        GameSession(List(names.length()) { names.getString(it) }, json.getString("word"),
+            json.getString("hint"), json.getInt("impostor"), json.getBoolean("hintsEnabled"))
+    }
+} catch (_: Exception) { null }
+
 @Composable
 private fun WordImpostorApp() {
     val context = LocalContext.current
@@ -76,8 +94,27 @@ private fun WordImpostorApp() {
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
     var page by rememberSaveable { mutableStateOf("Home") }
     var error by rememberSaveable { mutableStateOf("") }
-    var showNext by remember { mutableStateOf(false) }
+    var gameData by rememberSaveable { mutableStateOf("") }
+    val game = remember(gameData) { decodeGame(gameData) }
+    var revealIndex by rememberSaveable { mutableIntStateOf(0) }
+    var viewing by remember { mutableStateOf(false) }
+    var showVotingPending by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(viewing) {
+        if (viewing) {
+            delay(2_000)
+            viewing = false
+        }
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) viewing = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     SideEffect {
         (context as? ComponentActivity)?.window?.let { window ->
@@ -85,8 +122,9 @@ private fun WordImpostorApp() {
         }
     }
 
-    LaunchedEffect(page) {
+    LaunchedEffect(page, game != null, revealIndex) {
         if (page != "Home" && page != "How") page = "Home"
+        viewing = false
         scrollState.scrollTo(0)
     }
 
@@ -107,7 +145,14 @@ private fun WordImpostorApp() {
             Image(painterResource(R.drawable.title_logo), "Word Impostor", Modifier.fillMaxWidth().height(64.dp), contentScale = ContentScale.Fit)
             Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(22.dp))
-            if (page == "Home") {
+            if (page == "Home" && game != null) {
+                RevealScreen(game = game, index = revealIndex, viewing = viewing,
+                    onView = { viewing = true }, onPass = {
+                        viewing = false
+                        if (revealIndex < game.playerNames.lastIndex) revealIndex++
+                        else showVotingPending = true
+                    })
+            } else if (page == "Home") {
                 Text("Game Setup", color = Color.White, fontSize = 44.sp, lineHeight = 48.sp,
                     fontFamily = FontFamily(Font(R.font.game_title)), textAlign = TextAlign.Center)
                 Spacer(Modifier.height(18.dp))
@@ -171,7 +216,11 @@ private fun WordImpostorApp() {
                         selected.isEmpty() -> "Please select at least one category."
                         else -> ""
                     }
-                    if (error.isEmpty()) showNext = true
+                    if (error.isEmpty()) {
+                        val result = runCatching { initializeGame(players, selected, loadWordCategories(context), hint) }
+                        result.onSuccess { gameData = encodeGame(it); revealIndex = 0; viewing = false }
+                            .onFailure { error = "Could not start the game. Please try again." }
+                    }
                 }, modifier = Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .85f), contentColor = ink)) {
                     Text("Start Game", fontSize = 18.sp, fontWeight = FontWeight.Black)
                 }
@@ -198,9 +247,9 @@ private fun WordImpostorApp() {
             }
         }
     }
-    if (showNext) AlertDialog(onDismissRequest = { showNext = false }, title = { Text("Game setup ready") },
-        text = { Text("The role reveal screen will be added in the next step.") },
-        confirmButton = { TextButton(onClick = { showNext = false }) { Text("OK") } })
+    if (showVotingPending) AlertDialog(onDismissRequest = { showVotingPending = false }, title = { Text("Role reveal complete") },
+        text = { Text("The voting screen will be added in the next step.") },
+        confirmButton = { TextButton(onClick = { showVotingPending = false }) { Text("OK") } })
 }
 
 @Composable
@@ -299,5 +348,61 @@ private fun HowToPlayPage() {
 @Composable
 private fun InformationText(text: String) {
     Text(text, color = ink, fontSize = 17.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium)
+}
+
+@Composable
+private fun RevealScreen(
+    game: GameSession,
+    index: Int,
+    viewing: Boolean,
+    onView: () -> Unit,
+    onPass: () -> Unit
+) {
+    GlassPanel(modifier = Modifier.fillMaxWidth().widthIn(max = 620.dp), opacity = .86f) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("PHASE 1", color = ink.copy(alpha = .7f), fontSize = 12.sp,
+                letterSpacing = 1.2.sp, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Role Reveal", color = ink, fontSize = 34.sp, lineHeight = 39.sp,
+                fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(10.dp))
+            Text("Player ${index + 1} of ${game.playerNames.size}", color = ink,
+                fontWeight = FontWeight.Bold, modifier = Modifier.clip(CircleShape)
+                    .background(Color.White.copy(alpha = .55f)).padding(horizontal = 16.dp, vertical = 8.dp))
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.fillMaxWidth().heightIn(min = 230.dp).clip(RoundedCornerShape(26.dp))
+                .background(Color.White.copy(alpha = .38f)).border(1.dp, Color.White.copy(alpha = .6f), RoundedCornerShape(26.dp))
+                .padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(if (viewing) "YOUR ROLE" else "PHONE GOES TO", color = ink.copy(alpha = .68f),
+                    fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Spacer(Modifier.height(12.dp))
+                val impostor = index == game.impostorIndex
+                Text(if (!viewing) game.playerNames[index] else if (impostor) "Impostor" else "Civilian",
+                    color = if (!viewing) ink else if (impostor) Color(0xFFB52336) else Color(0xFF13753F),
+                    fontSize = 36.sp, lineHeight = 41.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                if (!viewing) {
+                    Text("Tap View to see your role for 2 seconds.", color = ink, lineHeight = 23.sp,
+                        fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                } else if (!impostor || game.hintsEnabled) {
+                    Text(if (impostor) "Hint: ${game.wordHint}" else game.secretWord, color = ink,
+                        fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .75f))
+                            .padding(horizontal = 18.dp, vertical = 10.dp))
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onView, enabled = !viewing, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .9f), contentColor = ink)) {
+                Text(if (viewing) "Viewing..." else "View", fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onPass, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Color.White)) {
+                Text(if (index < game.playerNames.lastIndex) "Pass to Next Player" else "Finish & Start Voting",
+                    fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            }
+        }
+    }
 }
 
