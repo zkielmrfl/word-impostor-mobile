@@ -187,9 +187,17 @@ private fun WordImpostorApp() {
                 Spacer(Modifier.height(14.dp))
                 SetupCard {
                     SectionTitle("CHOOSE WORD POOLS", "Word Categories")
-                    TextButton(onClick = { selected = if (selected.size == categories.size) emptySet() else categories.toSet() }) {
-                        Text(if (selected.size == categories.size) "Deselect All" else "Select All", color = ink, fontWeight = FontWeight.Bold)
+                    val allSelected = selected.size == categories.size
+                    Spacer(Modifier.height(12.dp))
+                    GlassPanel(shape = RoundedCornerShape(50), opacity = .76f,
+                        tint = if (allSelected) Color(0xFF54CD83) else null,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) {
+                            selected = if (allSelected) emptySet() else categories.toSet()
+                        }) {
+                        Text(if (allSelected) "Deselect All" else "Select All", color = ink,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
                     }
+                    Spacer(Modifier.height(8.dp))
                     categories.forEach { category ->
                         val checked = category in selected
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(15.dp))
