@@ -12,7 +12,7 @@ fun loadWordCategories(context: Context): List<WordCategory> {
         WordCategory(category.getString("id"), category.getString("name"),
             List(words.length()) { wordIndex ->
                 val word = words.getJSONObject(wordIndex)
-                GameWord(word.getString("text"), word.getString("hint"))
+                GameWord(word.getString("text"), word.optString("hint", ""))
             })
     }
 }
